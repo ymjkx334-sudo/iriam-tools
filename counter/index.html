@@ -492,17 +492,13 @@
     ];
 
     let state = {
-            title: '',
-      counters: []
-    };
-
+      title: '',
       sortMode: 'order',
       displayLimit: 8,
       steps: [-1, 1, 5, 10],
       selectedId: null,
-            Counters: []
+      counters: []
     };
-
 
     let editingId = null;
     let selectedColor = 'white';
@@ -517,6 +513,9 @@
         }
       } catch (e) {
         console.error(e);
+      }
+      if (!Array.isArray(state.counters)) {
+        state.counters = [];
       }
       if (!state.selectedId && state.counters.length > 0) {
         state.selectedId = state.counters[0].id;
