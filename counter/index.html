@@ -415,7 +415,8 @@
           <option value="5">5個表示</option>
           <option value="6">6個表示</option>
           <option value="7">7個表示</option>
-          <option value="8" selected>8個表示</option>
+          <option value="8">8個表示</option>
+          <option value="all" selected>一括表示</option>
         </select>
       </div>
       <div class="control-group">
@@ -494,7 +495,7 @@
     let state = {
       title: '',
       sortMode: 'order',
-      displayLimit: 8,
+      displayLimit: 'all',
       steps: [-1, 1, 5, 10],
       selectedId: null,
       counters: []
@@ -549,7 +550,11 @@
       } else {
         list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
       }
-      return list.slice(0, state.displayLimit);
+      if (state.displayLimit === 'all') {
+        return list;
+      }
+      const limit = parseInt(state.displayLimit, 10);
+      return Number.isNaN(limit) ? list : list.slice(0, limit);
     }
 
     // 描画
@@ -746,7 +751,7 @@
       render();
     };
     document.getElementById('displayLimit').onchange = (e) => {
-      state.displayLimit = parseInt(e.target.value, 10);
+      state.displayLimit = e.target.value === 'all' ? 'all' : parseInt(e.target.value, 10);
       saveState();
       render();
     };
