@@ -178,7 +178,22 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
+      align-items: stretch;
+    }
+    .custom-draw-wrap {
+      display: flex;
       align-items: center;
+      gap: 6px;
+    }
+    .custom-draw-wrap input[type="number"] {
+      width: 68px;
+      flex-shrink: 0;
+      text-align: center;
+      font-weight: 700;
+      padding: 8px 6px;
+    }
+    .custom-draw-wrap .btn {
+      flex: 1;
     }
     .test-check {
       display: flex;
@@ -490,7 +505,10 @@
           </label>
         </div>
         <div class="draw-grid-2">
-          <button class="btn btn-primary" id="draw20Btn">20連</button>
+          <div class="custom-draw-wrap">
+            <input type="number" id="customDrawCount" min="1" max="999" value="20" aria-label="抽選回数">
+            <button class="btn btn-primary" id="drawCustomBtn">連回す</button>
+          </div>
           <button class="btn btn-success" id="drawCompBtn">コンプ</button>
         </div>
       </div>
@@ -553,7 +571,7 @@
 
       <div class="card" style="padding:10px; overflow-x:auto;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding:0 4px;">
-          <strong style="font-size:14px;">レアリティ・確率設定</strong>
+          <strong style="font-size:14px;">レアリティ・確率設定（高い順）</strong>
           <span class="prob-sum ok" id="probSumText">合計 0%</span>
         </div>
         <table class="data-table">
@@ -646,29 +664,11 @@
     </div>
   </div>
 
-  <!-- レアリティ追加モーダル -->
-  <div class="modal-backdrop" id="rarityModal">
-    <div class="modal">
-      <h3>レアリティを追加</h3>
-      <div class="form-group">
-        <label>レアリティ名</label>
-        <input type="text" id="modalRarityName" placeholder="例：SSR">
-      </div>
-      <div class="form-group">
-        <label>かくりつ (%)</label>
-        <input type="number" id="modalRarityProb" min="0" max="100" step="0.1" value="10">
-      </div>
-      <div class="modal-actions">
-        <button class="btn" id="cancelRarityModalBtn">キャンセル</button>
-        <button class="btn btn-primary" id="saveRarityModalBtn">追加する</button>
-      </div>
-    </div>
-  </div>
-
   <div class="toast" id="toast"></div>
 
   <script>
     const STORAGE_KEY = 'iriam_gacha_manager_v1';
+    const DEFAULT_RARITY_ORDER = ['N', 'R', 'SR', 'SSR', 'SSSR', 'UR', 'LR'];
 
     function makeDefaultGacha(id, name) {
       return {
@@ -698,8 +698,8 @@
     let currentTab = 'gacha';
     let currentInvTab = 'digital';
     let currentRecTab = 'personal';
-    let lastDrawSession = null; // とりけし＆結果表示用
-    let modalAddContext = null; // { rarityId, type }
+    let lastDrawSession = null;
+    let modalAddContext = null;
 
     function uid(prefix) {
       return prefix + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
@@ -738,6 +738,34 @@
       return g;
     }
 
+    // 確率の高い順にレアリティを並び替え
+    function sortRaritiesByProb(gacha) {
+      gacha.rarities.sort((a, b) => (Number(b.prob) || 0) - (Number(a.prob) || 0));
+    }
+
+    // レアリティ追加時に合計100%になるよう自動配分（傾斜配分）
+    function autoAssignProbs(gacha) {
+      const n = gacha.rarities.length;
+      if (n === 0) return;
+      if (n === 1) {
+        gacha.rarities[0].prob = 100;
+        return;
+      }
+      // 重み：先頭ほど高め（n, n-1, ..., 1）で100%を割り振り
+      const weights = gacha.rarities.map((_, i) => n - i);
+      const weightSum = weights.reduce((s, w) => s + w, 0);
+      let assigned = 0;
+      for (let i = 0; i < n; i++) {
+        if (i === n - 1) {
+          gacha.rarities[i].prob = Math.max(0, Math.round((100 - assigned) * 10) / 10);
+        } else {
+          const val = Math.round((weights[i] / weightSum) * 1000) / 10;
+          gacha.rarities[i].prob = val;
+          assigned += val;
+        }
+      }
+    }
+
     let toastTimer;
     function showToast(msg) {
       const el = document.getElementById('toast');
@@ -764,7 +792,6 @@
       return (item.stock || 0) > 0;
     }
 
-    // 在庫切れレアリティを除き、残りで確率再分配して1回抽選
     function drawOneFromGacha(gacha, consumeStock) {
       const activeRarities = [];
       for (const r of gacha.rarities) {
@@ -807,18 +834,16 @@
         }
       }
 
-      // 巻き戻し用スナップショット
       const prevSnapshot = isTest ? null : JSON.parse(JSON.stringify(gacha));
       const prevKnownUsers = isTest ? null : [...state.knownUsers];
 
-      const pulled = []; // { itemId, rarityId, rarityName, no, name, type, isNew }
+      const pulled = [];
       const existingCounts = (!isTest && gacha.users[userName]) ? { ...gacha.users[userName].counts } : {};
       const sessionCounts = {};
 
       if (mode === 'comp') {
         const compIds = new Set(gacha.items.filter(it => it.isComp).map(it => it.id));
         const owned = new Set();
-        // 既に所持しているものはカウント対象外にする場合もあるが、ここでは今回のコンプ達成を判定
         const maxLoops = 2000;
         let loops = 0;
         while (loops < maxLoops) {
@@ -954,12 +979,11 @@
       return lines.join('\n');
     }
 
-    // 描画：全体
     function renderAll() {
       const gacha = getActiveGacha();
+      sortRaritiesByProb(gacha);
       document.getElementById('headerTitle').textContent = gacha.name || 'ガチャ＆在庫管理';
 
-      // ① ガチャ選択
       const sel = document.getElementById('gachaSelect');
       sel.innerHTML = '';
       state.gachas.forEach(g => {
@@ -987,7 +1011,6 @@
         ? `テスト / ${s.userName} ${s.drawCount}回`
         : `${s.userName} ${s.drawCount}回${s.isComp ? '（コンプ）' : ''}`;
 
-      // レアリティ縦結合計算
       const groupedByRarity = [];
       for (const row of s.grouped) {
         const last = groupedByRarity[groupedByRarity.length - 1];
@@ -1003,7 +1026,7 @@
         grp.rows.forEach((r, idx) => {
           tbodyHtml += '<tr>';
           if (idx === 0) {
-            tbodyHtml += `<td class="rarity-cell" rowspan="${grp.rows.length}">${escapeHtml(grp.rarityName)}</td>`;
+            tbodyHtml += `<td class="rarity-cell" rowspan="${grp.rows.length}">${escapeHtml(grp.rarityName || '(未設定)')}</td>`;
           }
           tbodyHtml += `<td>${escapeHtml(r.no)}</td>`;
           tbodyHtml += `<td class="left"><div class="name-with-new">${r.isNew ? '<span class="new-badge">New</span>' : ''}<span>${escapeHtml(r.name)}</span></div></td>`;
@@ -1059,11 +1082,12 @@
           .sort((a, b) => String(a.no).localeCompare(String(b.no), 'ja', { numeric: true }));
 
         const rowSpan = Math.max(1, items.length);
+        const rLabel = r.name || '(未設定)';
         if (items.length === 0) {
           html += `
             <tr>
               <td class="rarity-cell">
-                <div>${escapeHtml(r.name)}</div>
+                <div>${escapeHtml(rLabel)}</div>
                 <button class="btn btn-primary btn-sm" style="margin-top:4px;" data-add-item="${r.id}">＋</button>
               </td>
               <td colspan="${isReal ? 5 : 4}" class="muted-sm">景品なし</td>
@@ -1075,7 +1099,7 @@
             if (idx === 0) {
               html += `
                 <td class="rarity-cell" rowspan="${rowSpan}">
-                  <div>${escapeHtml(r.name)}</div>
+                  <div>${escapeHtml(rLabel)}</div>
                   <button class="btn btn-primary btn-sm" style="margin-top:4px;" data-add-item="${r.id}">＋</button>
                 </td>
               `;
@@ -1107,7 +1131,6 @@
       html += '</tbody></table>';
       wrap.innerHTML = html;
 
-      // イベント接続
       wrap.querySelectorAll('[data-add-item]').forEach(btn => {
         btn.onclick = () => openItemModal(btn.dataset.addItem, currentInvTab);
       });
@@ -1147,7 +1170,6 @@
     function renderRecords() {
       const gacha = getActiveGacha();
 
-      // こじんタブ
       const userSel = document.getElementById('personalUserSelect');
       const userNames = Object.keys(gacha.users || {});
       const prevVal = userSel.value;
@@ -1169,7 +1191,6 @@
         renderPersonalTable(userSel.value);
       }
 
-      // りれきタブ
       const hWrap = document.getElementById('historyListWrap');
       if (!gacha.history || gacha.history.length === 0) {
         hWrap.innerHTML = '<div class="empty">履歴はありません</div>';
@@ -1180,7 +1201,7 @@
               <span>${escapeHtml(h.user)}（${h.count}回${h.isComp ? '・コンプ' : ''}）</span>
               <span class="muted-sm">${escapeHtml(h.time)}</span>
             </div>
-            <div class="muted-sm">${h.items.map(i => `[${escapeHtml(i.rarityName)}]${escapeHtml(i.name)}×${i.count}`).join(' / ')}</div>
+            <div class="muted-sm">${h.items.map(i => `[${escapeHtml(i.rarityName || '未設定')}]${escapeHtml(i.name)}×${i.count}`).join(' / ')}</div>
           </div>
         `).join('');
       }
@@ -1205,7 +1226,7 @@
           const rarity = gacha.rarities.find(r => r.id === item.rarityId);
           rows.push({
             rarityId: item.rarityId,
-            rarityName: rarity ? rarity.name : '-',
+            rarityName: rarity ? (rarity.name || '(未設定)') : '-',
             no: item.no,
             name: item.name,
             count
@@ -1277,7 +1298,6 @@
     function renderSettings() {
       const gacha = getActiveGacha();
 
-      // 上部ガチャタブ
       const tabsWrap = document.getElementById('settingsGachaTabs');
       tabsWrap.innerHTML = '';
       state.gachas.forEach(g => {
@@ -1311,7 +1331,6 @@
 
       document.getElementById('settingGachaName').value = gacha.name;
 
-      // レアリティ設定表
       const body = document.getElementById('raritySettingBody');
       body.innerHTML = '';
       let probSum = 0;
@@ -1321,7 +1340,7 @@
         const itemCount = gacha.items.filter(it => it.rarityId === r.id).length;
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td><input type="text" value="${escapeHtml(r.name)}" data-r-name="${r.id}" style="padding:5px 7px;font-size:13px;"></td>
+          <td><input type="text" value="${escapeHtml(r.name)}" placeholder="レアリティ名" data-r-name="${r.id}" style="padding:5px 7px;font-size:13px;"></td>
           <td>${itemCount}</td>
           <td><input type="number" min="0" max="100" step="0.1" value="${r.prob}" data-r-prob="${r.id}" style="width:72px;padding:5px 6px;font-size:13px;text-align:center;"></td>
           <td><button class="btn btn-danger btn-sm" data-r-del="${r.id}">さくじょ</button></td>
@@ -1337,7 +1356,7 @@
       body.querySelectorAll('[data-r-name]').forEach(inp => {
         inp.onchange = () => {
           const r = gacha.rarities.find(x => x.id === inp.dataset.rName);
-          if (r) { r.name = inp.value.trim() || r.name; saveState(); renderAll(); }
+          if (r) { r.name = inp.value.trim(); saveState(); renderAll(); }
         };
       });
       body.querySelectorAll('[data-r-prob]').forEach(inp => {
@@ -1353,8 +1372,9 @@
             showToast('合計が100%を超えないよう調整しました');
           }
           r.prob = val;
+          sortRaritiesByProb(gacha);
           saveState();
-          renderSettings();
+          renderAll();
         };
       });
       body.querySelectorAll('[data-r-del]').forEach(btn => {
@@ -1369,6 +1389,19 @@
         };
       });
     }
+
+    // ＋ボタンで自動追加（N→R→SR→SSR→SSSR→UR→LR→以降は空欄）＆確率自動割り振り
+    document.getElementById('addRarityBtn').onclick = () => {
+      const gacha = getActiveGacha();
+      const usedNames = new Set(gacha.rarities.map(r => r.name.trim().toUpperCase()));
+      const nextName = DEFAULT_RARITY_ORDER.find(n => !usedNames.has(n)) || '';
+      gacha.rarities.push({ id: uid('r'), name: nextName, prob: 0 });
+      autoAssignProbs(gacha);
+      sortRaritiesByProb(gacha);
+      saveState();
+      renderAll();
+      showToast(nextName ? `${nextName} を追加しました` : '空欄の枠を追加しました');
+    };
 
     // 景品追加モーダル
     function openItemModal(rarityId, type) {
@@ -1416,31 +1449,6 @@
       renderAll();
       document.getElementById('itemModal').classList.remove('open');
       showToast('景品を追加しました');
-    };
-
-    // レアリティ追加モーダル
-    document.getElementById('addRarityBtn').onclick = () => {
-      document.getElementById('modalRarityName').value = '';
-      document.getElementById('modalRarityProb').value = 0;
-      document.getElementById('rarityModal').classList.add('open');
-    };
-    document.getElementById('cancelRarityModalBtn').onclick = () => {
-      document.getElementById('rarityModal').classList.remove('open');
-    };
-    document.getElementById('saveRarityModalBtn').onclick = () => {
-      const gacha = getActiveGacha();
-      const name = document.getElementById('modalRarityName').value.trim();
-      if (!name) return showToast('レアリティ名を入力してください');
-      const currentSum = gacha.rarities.reduce((s, r) => s + (Number(r.prob) || 0), 0);
-      let prob = Math.max(0, parseFloat(document.getElementById('modalRarityProb').value) || 0);
-      if (currentSum + prob > 100) {
-        prob = Math.max(0, Math.round((100 - currentSum) * 10) / 10);
-        showToast('合計が100%を超えないよう調整しました');
-      }
-      gacha.rarities.push({ id: uid('r'), name, prob });
-      saveState();
-      renderAll();
-      document.getElementById('rarityModal').classList.remove('open');
     };
 
     // ボトムナビ切替
@@ -1522,7 +1530,11 @@
     // 抽選ボタン
     document.getElementById('draw1Btn').onclick = () => runDraw(1);
     document.getElementById('draw10Btn').onclick = () => runDraw(10);
-    document.getElementById('draw20Btn').onclick = () => runDraw(20);
+    document.getElementById('drawCustomBtn').onclick = () => {
+      const n = Math.max(1, Math.min(999, parseInt(document.getElementById('customDrawCount').value, 10) || 1));
+      document.getElementById('customDrawCount').value = n;
+      runDraw(n);
+    };
     document.getElementById('drawCompBtn').onclick = () => runDraw('comp');
 
     // Xポスト / コピー / とりけし
