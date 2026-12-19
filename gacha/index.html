@@ -1,0 +1,1639 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>IRIAM企画用 ガチャ＆在庫管理</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #4f46e5;
+      --primary-soft: #eef2ff;
+      --success: #10b981;
+      --danger: #ef4444;
+      --danger-soft: #fee2e2;
+      --border: #e5e7eb;
+      --radius: 14px;
+      --shadow: 0 2px 10px rgba(0,0,0,0.06);
+      --new-bg: #ec4899;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 92px;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255,255,255,0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .back-link {
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: #f3f4f6;
+      white-space: nowrap;
+    }
+
+    .header-title {
+      font-size: 15px;
+      font-weight: 800;
+      flex: 1;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-spacer { width: 58px; }
+
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 12px 14px 20px;
+    }
+
+    .tab-view { display: none; }
+    .tab-view.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+      margin-bottom: 12px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .row:last-child { margin-bottom: 0; }
+
+    .label-fixed {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      min-width: 74px;
+      flex-shrink: 0;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 9px 11px;
+      font-size: 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #f9fafb;
+      color: var(--text);
+      min-width: 0;
+    }
+
+    select {
+      appearance: auto;
+      cursor: pointer;
+    }
+
+    .btn {
+      font-size: 13px;
+      font-weight: 700;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.08s;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-success { background: var(--success); color: #fff; border-color: var(--success); }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); border-color: #fecaca; }
+    .btn-sm { padding: 5px 8px; font-size: 12px; border-radius: 8px; }
+
+    /* サジェスト */
+    .suggest-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+    }
+    .suggest-list {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.12);
+      max-height: 180px;
+      overflow-y: auto;
+      z-index: 40;
+      display: none;
+    }
+    .suggest-list.open { display: block; }
+    .suggest-item {
+      padding: 9px 12px;
+      font-size: 14px;
+      border-bottom: 1px solid #f3f4f6;
+      cursor: pointer;
+    }
+    .suggest-item:last-child { border-bottom: none; }
+    .suggest-item:hover, .suggest-item:active { background: var(--primary-soft); }
+
+    /* 抽選ボタン群 */
+    .draw-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .draw-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      align-items: center;
+    }
+    .test-check {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .test-check input { width: 16px; height: 16px; margin: 0; }
+    .test-check.on {
+      background: #fef3c7;
+      border-color: #f59e0b;
+      color: #92400e;
+    }
+
+    /* 結果テーブル */
+    .result-head {
+      text-align: center;
+      font-size: 16px;
+      font-weight: 800;
+      padding: 8px 10px;
+      background: var(--primary-soft);
+      color: #312e81;
+      border-radius: 10px;
+      margin-bottom: 10px;
+    }
+    .result-head.test-mode {
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .data-table th,
+    .data-table td {
+      border: 1px solid var(--border);
+      padding: 7px 6px;
+      text-align: center;
+      vertical-align: middle;
+    }
+    .data-table th {
+      background: #f8fafc;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--muted);
+    }
+    .data-table td.left { text-align: left; }
+    .rarity-cell {
+      font-weight: 800;
+      background: #f9fafb;
+      white-space: nowrap;
+    }
+    .new-badge {
+      display: inline-block;
+      background: var(--new-bg);
+      color: #fff;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 99px;
+      margin-bottom: 2px;
+      line-height: 1.3;
+    }
+    .name-with-new {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 1px;
+    }
+
+    .action-bar-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    /* サブタブ */
+    .sub-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .sub-tab {
+      flex: 1;
+      text-align: center;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .sub-tab.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    /* 在庫入力 */
+    .stock-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .stock-box input[type="number"] {
+      width: 58px;
+      padding: 4px 6px;
+      font-size: 13px;
+      text-align: center;
+    }
+    .inf-label {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    /* ボトムナビ（中央①がメイン） */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(255,255,255,0.97);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      padding: 6px 10px calc(8px + env(safe-area-inset-bottom));
+      z-index: 30;
+      box-shadow: 0 -4px 12px rgba(0,0,0,0.06);
+    }
+    .nav-inner {
+      max-width: 760px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1.2fr 1fr 1fr;
+      align-items: center;
+      gap: 6px;
+    }
+    .nav-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 4px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .nav-btn .ico { font-size: 16px; line-height: 1.1; }
+    .nav-btn.active {
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .nav-btn.main-btn {
+      background: #e0e7ff;
+      color: #3730a3;
+      padding: 9px 6px;
+      border-radius: 16px;
+      margin-top: -10px;
+      box-shadow: 0 3px 10px rgba(79,70,229,0.22);
+      border: 2px solid #fff;
+    }
+    .nav-btn.main-btn.active {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    /* 空・補助テキスト */
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 20px 10px;
+    }
+    .muted-sm { font-size: 12px; color: var(--muted); }
+    .prob-sum {
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .prob-sum.over { color: var(--danger); }
+    .prob-sum.ok { color: var(--success); }
+
+    /* 履歴 */
+    .history-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 8px;
+      background: #f9fafb;
+      font-size: 13px;
+    }
+    .history-top {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    /* トースト */
+    .toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #111827;
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 99px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 100;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; }
+
+    /* モーダル */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 360px;
+      padding: 18px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.2);
+    }
+    .modal h3 { margin: 0 0 12px; font-size: 16px; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 14px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <a href="../" class="back-link">← 一覧</a>
+    <div class="header-title" id="headerTitle">ガチャ＆在庫管理</div>
+    <div class="header-spacer"></div>
+  </header>
+
+  <main>
+    <!-- ① ガチャ画面 -->
+    <section id="view-gacha" class="tab-view active">
+      <div class="card">
+        <div class="row">
+          <span class="label-fixed">ガチャの種類</span>
+          <select id="gachaSelect"></select>
+        </div>
+        <div class="row">
+          <span class="label-fixed">ユーザー</span>
+          <div class="suggest-wrap">
+            <input type="text" id="userInput" placeholder="名前を入力（例：アルファ）" autocomplete="off">
+            <div class="suggest-list" id="suggestList"></div>
+          </div>
+        </div>
+        <div class="draw-grid">
+          <button class="btn btn-primary" id="draw1Btn">単発</button>
+          <button class="btn btn-primary" id="draw10Btn">10連</button>
+          <label class="test-check" id="testLabel">
+            <input type="checkbox" id="testModeChk">
+            テストモード
+          </label>
+        </div>
+        <div class="draw-grid-2">
+          <button class="btn btn-primary" id="draw20Btn">20連</button>
+          <button class="btn btn-success" id="drawCompBtn">コンプ</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div id="resultArea">
+          <div class="empty">まだ抽選されていません</div>
+        </div>
+        <div class="action-bar-3">
+          <button class="btn" id="xPostBtn">Xポスト</button>
+          <button class="btn btn-success" id="copyResultBtn">コピー</button>
+          <button class="btn btn-danger" id="undoBtn">とりけし</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ② 景品・ざいこ -->
+    <section id="view-inventory" class="tab-view">
+      <div class="sub-tabs">
+        <button class="sub-tab active" data-inv-tab="digital">デジタル（∞）</button>
+        <button class="sub-tab" data-inv-tab="real">リアル（在庫あり）</button>
+      </div>
+      <div class="card" style="padding:10px; overflow-x:auto;">
+        <div id="inventoryTableWrap"></div>
+      </div>
+    </section>
+
+    <!-- ③④ こじん＆りれき -->
+    <section id="view-records" class="tab-view">
+      <div class="sub-tabs">
+        <button class="sub-tab active" data-rec-tab="personal">こじん</button>
+        <button class="sub-tab" data-rec-tab="history">りれき</button>
+      </div>
+      <div id="recordsPersonalWrap">
+        <div class="card">
+          <div class="row">
+            <span class="label-fixed">ユーザー</span>
+            <select id="personalUserSelect"></select>
+          </div>
+          <div id="personalTableWrap"></div>
+        </div>
+      </div>
+      <div id="recordsHistoryWrap" style="display:none;">
+        <div class="card">
+          <div id="historyListWrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ⑤ ガチャ設定 -->
+    <section id="view-settings" class="tab-view">
+      <div class="sub-tabs" id="settingsGachaTabs"></div>
+
+      <div class="card">
+        <div class="row">
+          <span class="label-fixed">ガチャ名</span>
+          <input type="text" id="settingGachaName" placeholder="ガチャ名を入力">
+        </div>
+      </div>
+
+      <div class="card" style="padding:10px; overflow-x:auto;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding:0 4px;">
+          <strong style="font-size:14px;">レアリティ・確率設定</strong>
+          <span class="prob-sum ok" id="probSumText">合計 0%</span>
+        </div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>レアリティ</th>
+              <th>景品数</th>
+              <th>かくりつ (%)</th>
+              <th>さくじょ</th>
+            </tr>
+          </thead>
+          <tbody id="raritySettingBody"></tbody>
+        </table>
+        <div style="margin-top:10px;">
+          <button class="btn btn-primary btn-sm" id="addRarityBtn">＋ レアリティ追加</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <button class="btn btn-danger" id="resetHistoryBtn">履歴リセット</button>
+          <button class="btn btn-danger" id="deleteGachaBtn">ガチャ削除</button>
+        </div>
+        <hr style="border:none; border-top:1px solid var(--border); margin:12px 0;">
+        <div style="font-size:12px; font-weight:700; color:var(--muted); margin-bottom:8px;">バックアップ（全データ）</div>
+        <div class="row">
+          <button class="btn" id="exportBtn" style="flex:1;">書き出し (JSON)</button>
+          <label class="btn" style="flex:1; text-align:center;">
+            読み込み
+            <input type="file" id="importInput" accept=".json,application/json" style="display:none;">
+          </label>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ボトムナビ -->
+  <nav class="bottom-nav">
+    <div class="nav-inner">
+      <button class="nav-btn" data-tab="inventory">
+        <span class="ico">📦</span>
+        <span>景品・ざいこ</span>
+      </button>
+      <button class="nav-btn main-btn active" data-tab="gacha">
+        <span class="ico">🎰</span>
+        <span>ガチャ</span>
+      </button>
+      <button class="nav-btn" data-tab="records">
+        <span class="ico">📋</span>
+        <span>こじん/りれき</span>
+      </button>
+      <button class="nav-btn" data-tab="settings">
+        <span class="ico">⚙️</span>
+        <span>設定</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- 景品追加モーダル -->
+  <div class="modal-backdrop" id="itemModal">
+    <div class="modal">
+      <h3 id="itemModalTitle">景品を追加</h3>
+      <div class="form-group">
+        <label>No（景品番号）</label>
+        <input type="text" id="modalItemNo" placeholder="例：1">
+      </div>
+      <div class="form-group">
+        <label>景品名</label>
+        <input type="text" id="modalItemName" placeholder="例：限定アイコン">
+      </div>
+      <div class="form-group" id="modalStockGroup" style="display:none;">
+        <label>在庫数（リアル）</label>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <input type="number" id="modalItemStock" min="0" value="1">
+          <label class="inf-label" style="font-size:13px;">
+            <input type="checkbox" id="modalItemInf"> 無限(∞)
+          </label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label style="display:flex; align-items:center; gap:6px; color:var(--text); cursor:pointer;">
+          <input type="checkbox" id="modalItemComp" style="width:16px; height:16px;">
+          コンプ対象に含める
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="cancelItemModalBtn">キャンセル</button>
+        <button class="btn btn-primary" id="saveItemModalBtn">追加する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- レアリティ追加モーダル -->
+  <div class="modal-backdrop" id="rarityModal">
+    <div class="modal">
+      <h3>レアリティを追加</h3>
+      <div class="form-group">
+        <label>レアリティ名</label>
+        <input type="text" id="modalRarityName" placeholder="例：SSR">
+      </div>
+      <div class="form-group">
+        <label>かくりつ (%)</label>
+        <input type="number" id="modalRarityProb" min="0" max="100" step="0.1" value="10">
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="cancelRarityModalBtn">キャンセル</button>
+        <button class="btn btn-primary" id="saveRarityModalBtn">追加する</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'iriam_gacha_manager_v1';
+
+    function makeDefaultGacha(id, name) {
+      return {
+        id,
+        name,
+        rarities: [
+          { id: 'r_n', name: 'N', prob: 50 },
+          { id: 'r_r', name: 'R', prob: 35 },
+          { id: 'r_sr', name: 'SR', prob: 15 }
+        ],
+        items: [],
+        history: [],
+        users: {} // { [userName]: { totalDraws, counts: { [itemId]: count } } }
+      };
+    }
+
+    function createInitialState() {
+      const g = makeDefaultGacha('g_' + Date.now(), 'メインガチャ');
+      return {
+        activeGachaId: g.id,
+        gachas: [g],
+        knownUsers: []
+      };
+    }
+
+    let state = createInitialState();
+    let currentTab = 'gacha';
+    let currentInvTab = 'digital';
+    let currentRecTab = 'personal';
+    let lastDrawSession = null; // とりけし＆結果表示用
+    let modalAddContext = null; // { rarityId, type }
+
+    function uid(prefix) {
+      return prefix + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.gachas) && parsed.gachas.length > 0) {
+            state = parsed;
+            if (!state.knownUsers) state.knownUsers = [];
+            if (!state.gachas.some(g => g.id === state.activeGachaId)) {
+              state.activeGachaId = state.gachas[0].id;
+            }
+            return;
+          }
+        }
+      } catch (e) {
+        console.error(e);
+      }
+      state = createInitialState();
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function getActiveGacha() {
+      let g = state.gachas.find(x => x.id === state.activeGachaId);
+      if (!g) {
+        g = state.gachas[0];
+        state.activeGachaId = g.id;
+      }
+      return g;
+    }
+
+    let toastTimer;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function rememberUser(name) {
+      if (!name) return;
+      if (!state.knownUsers.includes(name)) {
+        state.knownUsers.unshift(name);
+      }
+    }
+
+    function isItemAvailable(item) {
+      if (item.type === 'digital') return true;
+      if (item.infinite) return true;
+      return (item.stock || 0) > 0;
+    }
+
+    // 在庫切れレアリティを除き、残りで確率再分配して1回抽選
+    function drawOneFromGacha(gacha, consumeStock) {
+      const activeRarities = [];
+      for (const r of gacha.rarities) {
+        const pool = gacha.items.filter(it => it.rarityId === r.id && isItemAvailable(it));
+        if (pool.length > 0 && r.prob > 0) {
+          activeRarities.push({ rarity: r, pool, prob: r.prob });
+        }
+      }
+      if (activeRarities.length === 0) return null;
+
+      const totalProb = activeRarities.reduce((s, x) => s + x.prob, 0);
+      let roll = Math.random() * totalProb;
+      let chosen = activeRarities[activeRarities.length - 1];
+      for (const entry of activeRarities) {
+        roll -= entry.prob;
+        if (roll <= 0) {
+          chosen = entry;
+          break;
+        }
+      }
+
+      const item = chosen.pool[Math.floor(Math.random() * chosen.pool.length)];
+      if (consumeStock && item.type === 'real' && !item.infinite) {
+        item.stock = Math.max(0, (item.stock || 0) - 1);
+      }
+      return { item, rarity: chosen.rarity };
+    }
+
+    function runDraw(mode) {
+      const gacha = getActiveGacha();
+      const userNameRaw = document.getElementById('userInput').value.trim();
+      const isTest = document.getElementById('testModeChk').checked;
+      const userName = userNameRaw || 'ゲスト';
+
+      if (mode === 'comp') {
+        const compTargets = gacha.items.filter(it => it.isComp);
+        if (compTargets.length === 0) {
+          alert('コンプ対象が選択されていません');
+          return;
+        }
+      }
+
+      // 巻き戻し用スナップショット
+      const prevSnapshot = isTest ? null : JSON.parse(JSON.stringify(gacha));
+      const prevKnownUsers = isTest ? null : [...state.knownUsers];
+
+      const pulled = []; // { itemId, rarityId, rarityName, no, name, type, isNew }
+      const existingCounts = (!isTest && gacha.users[userName]) ? { ...gacha.users[userName].counts } : {};
+      const sessionCounts = {};
+
+      if (mode === 'comp') {
+        const compIds = new Set(gacha.items.filter(it => it.isComp).map(it => it.id));
+        const owned = new Set();
+        // 既に所持しているものはカウント対象外にする場合もあるが、ここでは今回のコンプ達成を判定
+        const maxLoops = 2000;
+        let loops = 0;
+        while (loops < maxLoops) {
+          loops++;
+          const res = drawOneFromGacha(gacha, !isTest);
+          if (!res) break;
+          const id = res.item.id;
+          const wasOwned = (existingCounts[id] || 0) > 0 || (sessionCounts[id] || 0) > 0;
+          sessionCounts[id] = (sessionCounts[id] || 0) + 1;
+          pulled.push({
+            itemId: id,
+            rarityId: res.rarity.id,
+            rarityName: res.rarity.name,
+            no: res.item.no,
+            name: res.item.name,
+            type: res.item.type,
+            isNew: !wasOwned
+          });
+          if (compIds.has(id)) owned.add(id);
+          if (owned.size >= compIds.size) break;
+        }
+      } else {
+        const count = mode;
+        for (let i = 0; i < count; i++) {
+          const res = drawOneFromGacha(gacha, !isTest);
+          if (!res) break;
+          const id = res.item.id;
+          const wasOwned = (existingCounts[id] || 0) > 0 || (sessionCounts[id] || 0) > 0;
+          sessionCounts[id] = (sessionCounts[id] || 0) + 1;
+          pulled.push({
+            itemId: id,
+            rarityId: res.rarity.id,
+            rarityName: res.rarity.name,
+            no: res.item.no,
+            name: res.item.name,
+            type: res.item.type,
+            isNew: !wasOwned
+          });
+        }
+      }
+
+      if (pulled.length === 0) {
+        showToast('抽選できる景品（在庫）がありません');
+        return;
+      }
+
+      const drawCount = pulled.length;
+      if (!isTest) {
+        if (!gacha.users[userName]) {
+          gacha.users[userName] = { totalDraws: 0, counts: {} };
+        }
+        gacha.users[userName].totalDraws += drawCount;
+        for (const p of pulled) {
+          gacha.users[userName].counts[p.itemId] = (gacha.users[userName].counts[p.itemId] || 0) + 1;
+        }
+        if (userNameRaw) rememberUser(userNameRaw);
+
+        const now = new Date();
+        const timeStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+        gacha.history.unshift({
+          id: uid('h'),
+          time: timeStr,
+          user: userName,
+          count: drawCount,
+          isComp: mode === 'comp',
+          items: groupResultsForGacha(gacha, pulled)
+        });
+        saveState();
+      }
+
+      lastDrawSession = {
+        gachaId: gacha.id,
+        gachaName: gacha.name,
+        userName,
+        isTest,
+        isComp: mode === 'comp',
+        drawCount,
+        grouped: groupResultsForGacha(gacha, pulled),
+        prevSnapshot,
+        prevKnownUsers
+      };
+
+      renderAll();
+      if (mode !== 'comp' && drawCount < mode) {
+        showToast(`在庫切れのため${drawCount}回で終了しました`);
+      }
+    }
+
+    function groupResultsForGacha(gacha, pulled) {
+      const rarityOrder = new Map(gacha.rarities.map((r, i) => [r.id, i]));
+      const map = new Map();
+      for (const p of pulled) {
+        if (!map.has(p.itemId)) {
+          map.set(p.itemId, {
+            itemId: p.itemId,
+            rarityId: p.rarityId,
+            rarityName: p.rarityName,
+            no: p.no,
+            name: p.name,
+            count: 0,
+            isNew: false
+          });
+        }
+        const entry = map.get(p.itemId);
+        entry.count += 1;
+        if (p.isNew) entry.isNew = true;
+      }
+      const list = Array.from(map.values());
+      list.sort((a, b) => {
+        const ra = rarityOrder.has(a.rarityId) ? rarityOrder.get(a.rarityId) : 999;
+        const rb = rarityOrder.has(b.rarityId) ? rarityOrder.get(b.rarityId) : 999;
+        if (ra !== rb) return ra - rb;
+        return String(a.no).localeCompare(String(b.no), 'ja', { numeric: true });
+      });
+      return list;
+    }
+
+    function buildShareText(session) {
+      const lines = [session.gachaName];
+      lines.push(session.isTest ? `【テスト】${session.userName}` : session.userName);
+      lines.push(session.isComp ? 'コンプリート！' : `${session.drawCount}回`);
+      lines.push('');
+
+      let currentRarity = null;
+      for (const item of session.grouped) {
+        if (item.rarityName !== currentRarity) {
+          currentRarity = item.rarityName;
+          lines.push(`【${currentRarity}】`);
+        }
+        const tag = item.isNew ? '[New] ' : '';
+        lines.push(`・${tag}${item.name} ×${item.count}個`);
+      }
+      return lines.join('\n');
+    }
+
+    // 描画：全体
+    function renderAll() {
+      const gacha = getActiveGacha();
+      document.getElementById('headerTitle').textContent = gacha.name || 'ガチャ＆在庫管理';
+
+      // ① ガチャ選択
+      const sel = document.getElementById('gachaSelect');
+      sel.innerHTML = '';
+      state.gachas.forEach(g => {
+        const opt = document.createElement('option');
+        opt.value = g.id;
+        opt.textContent = g.name;
+        if (g.id === state.activeGachaId) opt.selected = true;
+        sel.appendChild(opt);
+      });
+
+      renderResultArea();
+      renderInventory();
+      renderRecords();
+      renderSettings();
+    }
+
+    function renderResultArea() {
+      const wrap = document.getElementById('resultArea');
+      if (!lastDrawSession) {
+        wrap.innerHTML = '<div class="empty">まだ抽選されていません</div>';
+        return;
+      }
+      const s = lastDrawSession;
+      const headText = s.isTest
+        ? `テスト / ${s.userName} ${s.drawCount}回`
+        : `${s.userName} ${s.drawCount}回${s.isComp ? '（コンプ）' : ''}`;
+
+      // レアリティ縦結合計算
+      const groupedByRarity = [];
+      for (const row of s.grouped) {
+        const last = groupedByRarity[groupedByRarity.length - 1];
+        if (last && last.rarityName === row.rarityName) {
+          last.rows.push(row);
+        } else {
+          groupedByRarity.push({ rarityName: row.rarityName, rows: [row] });
+        }
+      }
+
+      let tbodyHtml = '';
+      for (const grp of groupedByRarity) {
+        grp.rows.forEach((r, idx) => {
+          tbodyHtml += '<tr>';
+          if (idx === 0) {
+            tbodyHtml += `<td class="rarity-cell" rowspan="${grp.rows.length}">${escapeHtml(grp.rarityName)}</td>`;
+          }
+          tbodyHtml += `<td>${escapeHtml(r.no)}</td>`;
+          tbodyHtml += `<td class="left"><div class="name-with-new">${r.isNew ? '<span class="new-badge">New</span>' : ''}<span>${escapeHtml(r.name)}</span></div></td>`;
+          tbodyHtml += `<td><strong>${r.count}</strong></td>`;
+          tbodyHtml += '</tr>';
+        });
+      }
+
+      wrap.innerHTML = `
+        <div class="result-head${s.isTest ? ' test-mode' : ''}">${escapeHtml(headText)}</div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>レアリティ</th>
+              <th>No</th>
+              <th>景品名</th>
+              <th>数</th>
+            </tr>
+          </thead>
+          <tbody>${tbodyHtml}</tbody>
+        </table>
+      `;
+    }
+
+    function renderInventory() {
+      const gacha = getActiveGacha();
+      const wrap = document.getElementById('inventoryTableWrap');
+      const isReal = currentInvTab === 'real';
+
+      if (gacha.rarities.length === 0) {
+        wrap.innerHTML = '<div class="empty">先に設定タブからレアリティを追加してください</div>';
+        return;
+      }
+
+      let html = `
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>レアリティ</th>
+              <th>No</th>
+              <th>名前</th>
+              <th>コンプ</th>
+              ${isReal ? '<th>在庫</th>' : ''}
+              <th>消</th>
+            </tr>
+          </thead>
+          <tbody>
+      `;
+
+      for (const r of gacha.rarities) {
+        const items = gacha.items
+          .filter(it => it.rarityId === r.id && it.type === currentInvTab)
+          .sort((a, b) => String(a.no).localeCompare(String(b.no), 'ja', { numeric: true }));
+
+        const rowSpan = Math.max(1, items.length);
+        if (items.length === 0) {
+          html += `
+            <tr>
+              <td class="rarity-cell">
+                <div>${escapeHtml(r.name)}</div>
+                <button class="btn btn-primary btn-sm" style="margin-top:4px;" data-add-item="${r.id}">＋</button>
+              </td>
+              <td colspan="${isReal ? 5 : 4}" class="muted-sm">景品なし</td>
+            </tr>
+          `;
+        } else {
+          items.forEach((it, idx) => {
+            html += '<tr>';
+            if (idx === 0) {
+              html += `
+                <td class="rarity-cell" rowspan="${rowSpan}">
+                  <div>${escapeHtml(r.name)}</div>
+                  <button class="btn btn-primary btn-sm" style="margin-top:4px;" data-add-item="${r.id}">＋</button>
+                </td>
+              `;
+            }
+            html += `<td>${escapeHtml(it.no)}</td>`;
+            html += `<td class="left">${escapeHtml(it.name)}</td>`;
+            html += `<td><input type="checkbox" data-comp-id="${it.id}" ${it.isComp ? 'checked' : ''} style="width:16px;height:16px;"></td>`;
+            if (isReal) {
+              html += `
+                <td>
+                  <div class="stock-box">
+                    ${it.infinite
+                      ? '<span style="font-weight:800;font-size:15px;">∞</span>'
+                      : `<input type="number" min="0" value="${it.stock || 0}" data-stock-id="${it.id}">`
+                    }
+                    <label class="inf-label">
+                      <input type="checkbox" data-inf-id="${it.id}" ${it.infinite ? 'checked' : ''}>∞
+                    </label>
+                  </div>
+                </td>
+              `;
+            }
+            html += `<td><button class="btn btn-danger btn-sm" data-del-item="${it.id}">消</button></td>`;
+            html += '</tr>';
+          });
+        }
+      }
+
+      html += '</tbody></table>';
+      wrap.innerHTML = html;
+
+      // イベント接続
+      wrap.querySelectorAll('[data-add-item]').forEach(btn => {
+        btn.onclick = () => openItemModal(btn.dataset.addItem, currentInvTab);
+      });
+      wrap.querySelectorAll('[data-comp-id]').forEach(chk => {
+        chk.onchange = () => {
+          const it = gacha.items.find(x => x.id === chk.dataset.compId);
+          if (it) { it.isComp = chk.checked; saveState(); }
+        };
+      });
+      wrap.querySelectorAll('[data-stock-id]').forEach(inp => {
+        inp.onchange = () => {
+          const it = gacha.items.find(x => x.id === inp.dataset.stockId);
+          if (it) { it.stock = Math.max(0, parseInt(inp.value, 10) || 0); saveState(); }
+        };
+      });
+      wrap.querySelectorAll('[data-inf-id]').forEach(chk => {
+        chk.onchange = () => {
+          const it = gacha.items.find(x => x.id === chk.dataset.infId);
+          if (it) {
+            it.infinite = chk.checked;
+            saveState();
+            renderInventory();
+          }
+        };
+      });
+      wrap.querySelectorAll('[data-del-item]').forEach(btn => {
+        btn.onclick = () => {
+          if (!confirm('ほんとに削除しますか？')) return;
+          gacha.items = gacha.items.filter(x => x.id !== btn.dataset.delItem);
+          saveState();
+          renderAll();
+          showToast('景品を削除しました');
+        };
+      });
+    }
+
+    function renderRecords() {
+      const gacha = getActiveGacha();
+
+      // こじんタブ
+      const userSel = document.getElementById('personalUserSelect');
+      const userNames = Object.keys(gacha.users || {});
+      const prevVal = userSel.value;
+      userSel.innerHTML = '';
+      if (userNames.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = '（データなし）';
+        userSel.appendChild(opt);
+        document.getElementById('personalTableWrap').innerHTML = '<div class="empty">まだ結果がありません</div>';
+      } else {
+        userNames.forEach(name => {
+          const opt = document.createElement('option');
+          opt.value = name;
+          opt.textContent = `${name}（${gacha.users[name].totalDraws}回）`;
+          userSel.appendChild(opt);
+        });
+        userSel.value = userNames.includes(prevVal) ? prevVal : userNames[0];
+        renderPersonalTable(userSel.value);
+      }
+
+      // りれきタブ
+      const hWrap = document.getElementById('historyListWrap');
+      if (!gacha.history || gacha.history.length === 0) {
+        hWrap.innerHTML = '<div class="empty">履歴はありません</div>';
+      } else {
+        hWrap.innerHTML = gacha.history.map(h => `
+          <div class="history-item">
+            <div class="history-top">
+              <span>${escapeHtml(h.user)}（${h.count}回${h.isComp ? '・コンプ' : ''}）</span>
+              <span class="muted-sm">${escapeHtml(h.time)}</span>
+            </div>
+            <div class="muted-sm">${h.items.map(i => `[${escapeHtml(i.rarityName)}]${escapeHtml(i.name)}×${i.count}`).join(' / ')}</div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderPersonalTable(userName) {
+      const gacha = getActiveGacha();
+      const wrap = document.getElementById('personalTableWrap');
+      const userData = gacha.users[userName];
+      if (!userData) {
+        wrap.innerHTML = '<div class="empty">データがありません</div>';
+        return;
+      }
+
+      const rarityOrder = new Map(gacha.rarities.map((r, i) => [r.id, i]));
+      const buildSection = (type, label) => {
+        const rows = [];
+        for (const [itemId, count] of Object.entries(userData.counts)) {
+          if (count <= 0) continue;
+          const item = gacha.items.find(it => it.id === itemId);
+          if (!item || item.type !== type) continue;
+          const rarity = gacha.rarities.find(r => r.id === item.rarityId);
+          rows.push({
+            rarityId: item.rarityId,
+            rarityName: rarity ? rarity.name : '-',
+            no: item.no,
+            name: item.name,
+            count
+          });
+        }
+        rows.sort((a, b) => {
+          const ra = rarityOrder.has(a.rarityId) ? rarityOrder.get(a.rarityId) : 999;
+          const rb = rarityOrder.has(b.rarityId) ? rarityOrder.get(b.rarityId) : 999;
+          if (ra !== rb) return ra - rb;
+          return String(a.no).localeCompare(String(b.no), 'ja', { numeric: true });
+        });
+        return { label, rows };
+      };
+
+      const sections = [
+        buildSection('digital', 'デジ'),
+        buildSection('real', 'リアル')
+      ].filter(s => s.rows.length > 0);
+
+      if (sections.length === 0) {
+        wrap.innerHTML = '<div class="empty">該当する景品がありません</div>';
+        return;
+      }
+
+      let bodyHtml = '';
+      for (const sec of sections) {
+        const rGroups = [];
+        for (const row of sec.rows) {
+          const last = rGroups[rGroups.length - 1];
+          if (last && last.rarityName === row.rarityName) {
+            last.rows.push(row);
+          } else {
+            rGroups.push({ rarityName: row.rarityName, rows: [row] });
+          }
+        }
+        let isFirstInSec = true;
+        for (const grp of rGroups) {
+          grp.rows.forEach((row, idx) => {
+            bodyHtml += '<tr>';
+            if (isFirstInSec) {
+              bodyHtml += `<td class="rarity-cell" rowspan="${sec.rows.length}">${sec.label}</td>`;
+              isFirstInSec = false;
+            }
+            if (idx === 0) {
+              bodyHtml += `<td class="rarity-cell" rowspan="${grp.rows.length}">${escapeHtml(grp.rarityName)}</td>`;
+            }
+            bodyHtml += `<td class="left">${escapeHtml(row.name)}</td>`;
+            bodyHtml += `<td><strong>${row.count}</strong></td>`;
+            bodyHtml += '</tr>';
+          });
+        }
+      }
+
+      wrap.innerHTML = `
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>区分</th>
+              <th>レアリティ</th>
+              <th>景品名</th>
+              <th>数</th>
+            </tr>
+          </thead>
+          <tbody>${bodyHtml}</tbody>
+        </table>
+      `;
+    }
+
+    function renderSettings() {
+      const gacha = getActiveGacha();
+
+      // 上部ガチャタブ
+      const tabsWrap = document.getElementById('settingsGachaTabs');
+      tabsWrap.innerHTML = '';
+      state.gachas.forEach(g => {
+        const btn = document.createElement('button');
+        btn.className = `sub-tab${g.id === gacha.id ? ' active' : ''}`;
+        btn.style.flex = '0 0 auto';
+        btn.textContent = g.name || '無題';
+        btn.onclick = () => {
+          state.activeGachaId = g.id;
+          lastDrawSession = null;
+          saveState();
+          renderAll();
+        };
+        tabsWrap.appendChild(btn);
+      });
+      const addTab = document.createElement('button');
+      addTab.className = 'sub-tab';
+      addTab.style.flex = '0 0 auto';
+      addTab.textContent = '＋';
+      addTab.onclick = () => {
+        const name = prompt('新しいガチャ名を入力してください', 'ガチャ' + (state.gachas.length + 1));
+        if (name === null) return;
+        const ng = makeDefaultGacha(uid('g'), name.trim() || '新規ガチャ');
+        state.gachas.push(ng);
+        state.activeGachaId = ng.id;
+        lastDrawSession = null;
+        saveState();
+        renderAll();
+      };
+      tabsWrap.appendChild(addTab);
+
+      document.getElementById('settingGachaName').value = gacha.name;
+
+      // レアリティ設定表
+      const body = document.getElementById('raritySettingBody');
+      body.innerHTML = '';
+      let probSum = 0;
+
+      gacha.rarities.forEach(r => {
+        probSum += Number(r.prob) || 0;
+        const itemCount = gacha.items.filter(it => it.rarityId === r.id).length;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><input type="text" value="${escapeHtml(r.name)}" data-r-name="${r.id}" style="padding:5px 7px;font-size:13px;"></td>
+          <td>${itemCount}</td>
+          <td><input type="number" min="0" max="100" step="0.1" value="${r.prob}" data-r-prob="${r.id}" style="width:72px;padding:5px 6px;font-size:13px;text-align:center;"></td>
+          <td><button class="btn btn-danger btn-sm" data-r-del="${r.id}">さくじょ</button></td>
+        `;
+        body.appendChild(tr);
+      });
+
+      const roundedSum = Math.round(probSum * 10) / 10;
+      const sumEl = document.getElementById('probSumText');
+      sumEl.textContent = `合計 ${roundedSum}%`;
+      sumEl.className = `prob-sum ${roundedSum > 100 ? 'over' : 'ok'}`;
+
+      body.querySelectorAll('[data-r-name]').forEach(inp => {
+        inp.onchange = () => {
+          const r = gacha.rarities.find(x => x.id === inp.dataset.rName);
+          if (r) { r.name = inp.value.trim() || r.name; saveState(); renderAll(); }
+        };
+      });
+      body.querySelectorAll('[data-r-prob]').forEach(inp => {
+        inp.onchange = () => {
+          const r = gacha.rarities.find(x => x.id === inp.dataset.rProb);
+          if (!r) return;
+          const otherSum = gacha.rarities
+            .filter(x => x.id !== r.id)
+            .reduce((s, x) => s + (Number(x.prob) || 0), 0);
+          let val = Math.max(0, parseFloat(inp.value) || 0);
+          if (otherSum + val > 100) {
+            val = Math.max(0, Math.round((100 - otherSum) * 10) / 10);
+            showToast('合計が100%を超えないよう調整しました');
+          }
+          r.prob = val;
+          saveState();
+          renderSettings();
+        };
+      });
+      body.querySelectorAll('[data-r-del]').forEach(btn => {
+        btn.onclick = () => {
+          if (!confirm('このレアリティと紐づく景品を削除しますか？')) return;
+          const rid = btn.dataset.rDel;
+          gacha.rarities = gacha.rarities.filter(x => x.id !== rid);
+          gacha.items = gacha.items.filter(x => x.rarityId !== rid);
+          saveState();
+          renderAll();
+          showToast('レアリティを削除しました');
+        };
+      });
+    }
+
+    // 景品追加モーダル
+    function openItemModal(rarityId, type) {
+      const gacha = getActiveGacha();
+      const existing = gacha.items.filter(it => it.rarityId === rarityId && it.type === type);
+      modalAddContext = { rarityId, type };
+      document.getElementById('itemModalTitle').textContent = `景品を追加（${type === 'real' ? 'リアル' : 'デジタル'}）`;
+      document.getElementById('modalItemNo').value = String(existing.length + 1);
+      document.getElementById('modalItemName').value = '';
+      document.getElementById('modalStockGroup').style.display = type === 'real' ? 'block' : 'none';
+      document.getElementById('modalItemStock').value = 1;
+      document.getElementById('modalItemInf').checked = false;
+      document.getElementById('modalItemStock').disabled = false;
+      document.getElementById('modalItemComp').checked = false;
+      document.getElementById('itemModal').classList.add('open');
+    }
+
+    document.getElementById('modalItemInf').onchange = (e) => {
+      document.getElementById('modalItemStock').disabled = e.target.checked;
+    };
+    document.getElementById('cancelItemModalBtn').onclick = () => {
+      document.getElementById('itemModal').classList.remove('open');
+    };
+    document.getElementById('saveItemModalBtn').onclick = () => {
+      if (!modalAddContext) return;
+      const gacha = getActiveGacha();
+      const no = document.getElementById('modalItemNo').value.trim() || '1';
+      const name = document.getElementById('modalItemName').value.trim();
+      if (!name) return showToast('景品名を入力してください');
+      const isInf = modalAddContext.type === 'digital' ? true : document.getElementById('modalItemInf').checked;
+      const stock = isInf ? 0 : Math.max(0, parseInt(document.getElementById('modalItemStock').value, 10) || 0);
+      const isComp = document.getElementById('modalItemComp').checked;
+
+      gacha.items.push({
+        id: uid('it'),
+        rarityId: modalAddContext.rarityId,
+        type: modalAddContext.type,
+        no,
+        name,
+        stock,
+        infinite: isInf,
+        isComp
+      });
+      saveState();
+      renderAll();
+      document.getElementById('itemModal').classList.remove('open');
+      showToast('景品を追加しました');
+    };
+
+    // レアリティ追加モーダル
+    document.getElementById('addRarityBtn').onclick = () => {
+      document.getElementById('modalRarityName').value = '';
+      document.getElementById('modalRarityProb').value = 0;
+      document.getElementById('rarityModal').classList.add('open');
+    };
+    document.getElementById('cancelRarityModalBtn').onclick = () => {
+      document.getElementById('rarityModal').classList.remove('open');
+    };
+    document.getElementById('saveRarityModalBtn').onclick = () => {
+      const gacha = getActiveGacha();
+      const name = document.getElementById('modalRarityName').value.trim();
+      if (!name) return showToast('レアリティ名を入力してください');
+      const currentSum = gacha.rarities.reduce((s, r) => s + (Number(r.prob) || 0), 0);
+      let prob = Math.max(0, parseFloat(document.getElementById('modalRarityProb').value) || 0);
+      if (currentSum + prob > 100) {
+        prob = Math.max(0, Math.round((100 - currentSum) * 10) / 10);
+        showToast('合計が100%を超えないよう調整しました');
+      }
+      gacha.rarities.push({ id: uid('r'), name, prob });
+      saveState();
+      renderAll();
+      document.getElementById('rarityModal').classList.remove('open');
+    };
+
+    // ボトムナビ切替
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.onclick = () => {
+        currentTab = btn.dataset.tab;
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
+        document.getElementById('view-' + currentTab).classList.add('active');
+        renderAll();
+      };
+    });
+
+    // 在庫サブタブ
+    document.querySelectorAll('[data-inv-tab]').forEach(btn => {
+      btn.onclick = () => {
+        currentInvTab = btn.dataset.invTab;
+        document.querySelectorAll('[data-inv-tab]').forEach(b => b.classList.toggle('active', b === btn));
+        renderInventory();
+      };
+    });
+
+    // こじん・りれきサブタブ
+    document.querySelectorAll('[data-rec-tab]').forEach(btn => {
+      btn.onclick = () => {
+        currentRecTab = btn.dataset.recTab;
+        document.querySelectorAll('[data-rec-tab]').forEach(b => b.classList.toggle('active', b === btn));
+        document.getElementById('recordsPersonalWrap').style.display = currentRecTab === 'personal' ? 'block' : 'none';
+        document.getElementById('recordsHistoryWrap').style.display = currentRecTab === 'history' ? 'block' : 'none';
+      };
+    });
+
+    document.getElementById('personalUserSelect').onchange = (e) => {
+      renderPersonalTable(e.target.value);
+    };
+
+    // ガチャ切替
+    document.getElementById('gachaSelect').onchange = (e) => {
+      state.activeGachaId = e.target.value;
+      lastDrawSession = null;
+      saveState();
+      renderAll();
+    };
+
+    // ユーザーサジェスト
+    const userInput = document.getElementById('userInput');
+    const suggestList = document.getElementById('suggestList');
+
+    function updateSuggest() {
+      const q = userInput.value.trim().toLowerCase();
+      if (!q) {
+        suggestList.classList.remove('open');
+        return;
+      }
+      const matches = state.knownUsers.filter(u => u.toLowerCase().includes(q) && u !== userInput.value.trim());
+      if (matches.length === 0) {
+        suggestList.classList.remove('open');
+        return;
+      }
+      suggestList.innerHTML = matches.slice(0, 8).map(name => `<div class="suggest-item">${escapeHtml(name)}</div>`).join('');
+      suggestList.querySelectorAll('.suggest-item').forEach(el => {
+        el.onmousedown = (e) => {
+          e.preventDefault();
+          userInput.value = el.textContent;
+          suggestList.classList.remove('open');
+        };
+      });
+      suggestList.classList.add('open');
+    }
+    userInput.oninput = updateSuggest;
+    userInput.onfocus = updateSuggest;
+    userInput.onblur = () => setTimeout(() => suggestList.classList.remove('open'), 150);
+
+    // テストモード見た目
+    document.getElementById('testModeChk').onchange = (e) => {
+      document.getElementById('testLabel').classList.toggle('on', e.target.checked);
+    };
+
+    // 抽選ボタン
+    document.getElementById('draw1Btn').onclick = () => runDraw(1);
+    document.getElementById('draw10Btn').onclick = () => runDraw(10);
+    document.getElementById('draw20Btn').onclick = () => runDraw(20);
+    document.getElementById('drawCompBtn').onclick = () => runDraw('comp');
+
+    // Xポスト / コピー / とりけし
+    document.getElementById('copyResultBtn').onclick = async () => {
+      if (!lastDrawSession) return showToast('結果がありません');
+      const text = buildShareText(lastDrawSession);
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('コピーしました');
+      } catch (e) {
+        prompt('コピーしてください', text);
+      }
+    };
+
+    document.getElementById('xPostBtn').onclick = () => {
+      if (!lastDrawSession) return showToast('結果がありません');
+      const text = encodeURIComponent(buildShareText(lastDrawSession));
+      window.open(`https://twitter.com/intent/tweet?text=${text}`, '_blank', 'noopener');
+    };
+
+    document.getElementById('undoBtn').onclick = () => {
+      if (!lastDrawSession) return showToast('取り消す抽選がありません');
+      if (!confirm('今回の抽選結果を取り消しますか？')) return;
+      if (!lastDrawSession.isTest && lastDrawSession.prevSnapshot) {
+        const idx = state.gachas.findIndex(g => g.id === lastDrawSession.gachaId);
+        if (idx !== -1) {
+          state.gachas[idx] = lastDrawSession.prevSnapshot;
+        }
+        if (lastDrawSession.prevKnownUsers) {
+          state.knownUsers = lastDrawSession.prevKnownUsers;
+        }
+        saveState();
+      }
+      lastDrawSession = null;
+      renderAll();
+      showToast('取り消しました');
+    };
+
+    // ガチャ名変更
+    document.getElementById('settingGachaName').onchange = (e) => {
+      const gacha = getActiveGacha();
+      gacha.name = e.target.value.trim() || '無題ガチャ';
+      saveState();
+      renderAll();
+    };
+
+    // 履歴リセット
+    document.getElementById('resetHistoryBtn').onclick = () => {
+      if (!confirm('ほんとにこのガチャの履歴・個人結果をすべて削除しますか？')) return;
+      const gacha = getActiveGacha();
+      gacha.history = [];
+      gacha.users = {};
+      lastDrawSession = null;
+      saveState();
+      renderAll();
+      showToast('履歴をリセットしました');
+    };
+
+    // ガチャ削除
+    document.getElementById('deleteGachaBtn').onclick = () => {
+      if (state.gachas.length <= 1) {
+        return showToast('最後の1つは削除できません');
+      }
+      if (!confirm('ほんとにこのガチャを削除しますか？')) return;
+      state.gachas = state.gachas.filter(g => g.id !== state.activeGachaId);
+      state.activeGachaId = state.gachas[0].id;
+      lastDrawSession = null;
+      saveState();
+      renderAll();
+      showToast('ガチャを削除しました');
+    };
+
+    // バックアップ書き出し
+    document.getElementById('exportBtn').onclick = () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `iriam-gacha-backup-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('バックアップを書き出しました');
+    };
+
+    // バックアップ読み込み
+    document.getElementById('importInput').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!parsed || !Array.isArray(parsed.gachas) || parsed.gachas.length === 0) {
+            throw new Error('invalid');
+          }
+          if (!confirm('現在のデータを上書きしてバックアップを読み込みますか？')) return;
+          state = parsed;
+          lastDrawSession = null;
+          saveState();
+          renderAll();
+          showToast('バックアップを読み込みました');
+        } catch (err) {
+          alert('バックアップファイルの形式が正しくありません');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    };
+
+    loadState();
+    renderAll();
+  </script>
+</body>
+</html>
